@@ -7,7 +7,7 @@ doc: Neural network-based brain MRI segmentation engine for Brain Metastases (Br
 
 requirements:
   - class: DockerRequirement
-    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/brain-metastasis-segmenter:v1.0.0
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/brain-metastasis-segmenter:v2.0.0
   - class: ResourceRequirement
     coresMin: 4
     ramMin: 16384
@@ -15,7 +15,7 @@ requirements:
     cudaVersionMin: "12.0"
     cudaDeviceCountMin: 1
 
-baseCommand: [python, runner.py]
+baseCommand: [python, /project/runner.py]
 
 inputs:
   input_dir:
@@ -57,16 +57,16 @@ inputs:
 
 outputs:
   segmentation_masks:
-    type: Directory
-    doc: Directory containing predicted brain tumor segmentation masks (*.nii.gz).
+    type: File[]
+    doc: Predicted brain tumor segmentation mask files (*.nii.gz).
     outputBinding:
-      glob: $(runtime.outdir)
+      glob: "*.nii.gz"
 
 expectedExitCode: 0
 
 metadata:
   author: Biomedical Image Technologies (BIT-UPM) & Pediatric Accelerated Intelligence Lab (Children's National Hospital)
-  version: "1.0.0"
+  version: "2.0.0"
   orchestrator:
     network: bridge
     additional_metadata: {}

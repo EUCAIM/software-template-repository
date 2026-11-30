@@ -1,8 +1,17 @@
+from pathlib import Path
 import pandas as pd
 import pickle
 import argparse
-from fops.load_store import load_json, save_json
+import json
 
+
+def load_json(path):
+    with open(path, 'r') as f:
+        return json.load(f)
+
+def save_json(path, data):
+    with open(path, 'w') as f:
+        json.dump(data, f, indent=4)
 
 def get_cluster(radiomics_df:pd.DataFrame, custer_arftifacts:dict)->list:
     normalizer = custer_arftifacts['normalizer']
@@ -13,15 +22,12 @@ def get_cluster(radiomics_df:pd.DataFrame, custer_arftifacts:dict)->list:
     # get the cluster assignment
     cluster_assignment = kmeans.predict(scores_pca)
     return cluster_assignment
-
 def get_cluster_artifacts(task:str)->dict:
-    if task == "MEN-RT":
-        task = "MENRTw"
-    pkl_path = f'kmeans-cluster-artifacts/{task}_cluster.pkl'
+    if task == 'BraTS-SSA':
+        pkl_path = 'kmeans-cluster-artifacts/SSA_cluster.pkl'
     with open(pkl_path, 'rb') as f:
         return pickle.load(f)
-
-
+# code to test
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("-i", "--input_json", type=str)
@@ -39,3 +45,5 @@ if __name__ == '__main__':
     for case, cluster in zip(data, cluster_assignment):
         case['cluster'] = int(cluster)
     save_json(args.output_json, data)
+
+# python pp_cluster/infer.py -i /home/abhijeet/Code/BraTS2024/datalist/radiomics/BraTS2024-GLI-training_data1_v2-radiomics.json -o datalist/pp_cluster_assignment/GLI.json -c kmeans-cluster-aftifacts/GLI_cluster.pkl

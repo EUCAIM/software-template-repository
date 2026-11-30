@@ -1,22 +1,24 @@
 {
-    "PED":{
-        "nnUNetv2": 0.331797149,
-        "nnUNetv2_ResEnc": 0.331405329,
-        "MedNeXt": 0.336797522
+    "BraTS-PED":{
+        "nnUNetv2": 0.330839468,
+        "MedNeXt": 0.338249355,
+        "SwinUNETR": 0.330911177
     },
-    "MEN-RT": {
-        "nnUNetv2": 0.335988596,
-        "nnUNetv2_ResEnc": 0.337749455,
-        "MedNeXt": 0.326261949
+    "BraTS-SSA": {
+        "nnUNetv2": 0.47224,
+        "MedNeXt": 0.52776
     },
-    "MEN": {
-        "nnUNetv2": 0.323433293,
-        "nnUNetv2_ResEnc": 0.32593088,
-        "MedNeXt": 0.350635826
+    "BraTS-MEN":{
+        "nnUNetv2": 0.334936256,
+        "MedNeXt": 0.329791993,
+        "SwinUNETR": 0.335271751
     },
-    "MET": {
-        "nnUNetv2": 0.294946939,
-        "nnUNetv2_ResEnc": 0.296066403,
-        "MedNeXt": 0.408986657
+    "BraTS-MET":{
+        "nnUNetv2": 0.486555698,
+        "MedNeXt": 0.513444302
+    },
+    "BraTS-GLI": {
+        "nnUNetv2": 0.499593,
+        "MedNeXt": 0.500407
     }
 }

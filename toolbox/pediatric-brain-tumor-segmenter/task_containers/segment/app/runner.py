@@ -17,6 +17,10 @@ from postproc.pp_lblredef import label_redefinition
 import nibabel as nib
 import pandas as pd
 
+CALLER_CWD = Path.cwd()
+APP_DIR = Path(__file__).resolve().parent
+os.chdir(APP_DIR)
+
 THRESHOLD_FILE_CC = Path('./postproc/cc_thresholds_cv.json')
 THRESHOLD_FILE_LBLDEF = Path('./postproc/lblredef_thresholds_cv.json')
 
@@ -156,8 +160,9 @@ def infer_single(input_path, out_dir):
             return
 
 def batch_processor(input_folder, output_folder):
-    for input_path in Path(input_folder).iterdir():
-        infer_single(input_path, Path(output_folder))
+    for input_path in sorted(Path(input_folder).iterdir()):
+        if input_path.is_dir():
+            infer_single(input_path, Path(output_folder))
 
 def setup_model_weights():
     install_model_from_zip(CONSTANTS['nnunet_model_path'])
@@ -170,8 +175,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run inference and postprocessing for BraTS2025 tasks.")
     parser.add_argument('-i', '--input', type=str, required=True, help='Input folder containing the images.')
     parser.add_argument('-o', '--output', type=str, required=True, help='Output folder to store the results.')
-    parser.add_argument('-t', '--task', type=str, required=True, help='Task name for which inference is done.')
+    parser.add_argument('-t', '--task', type=str, required=False, default=os.environ.get('BRATS_TASK', 'PED'), help='Task name for which inference is done.')
     args = parser.parse_args()
+    args.input = str((CALLER_CWD / args.input).resolve())
+    args.output = str((CALLER_CWD / args.output).resolve())
+    os.makedirs(args.output, exist_ok=True)
 
     print(f"Running inference for task: {args.task}")
 

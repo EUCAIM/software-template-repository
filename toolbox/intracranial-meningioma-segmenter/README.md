@@ -8,9 +8,9 @@ Performs automated segmentation of intracranial meningioma and surrounding tissu
 The tool is pre-packaged as a containerized solution registered in the EUCAIM Harbor registry.
 
 ## Harbor Registry Information
-- **Image URI:** `harbor.eucaim.cancerimage.eu/processing-tools/intracranial-meningioma-segmenter:v1.0.0`
+- **Image URI:** `harbor.eucaim.cancerimage.eu/processing-tools/intracranial-meningioma-segmenter:v2.0.0`
 - **Architecture:** `x86_64` (`linux/amd64`)
-- **Version:** `1.0.0`
+- **Version:** `2.0.0`
 - **Default User:** `appuser` (non-root UID `1000`)
 
 ## Hardware Requirements
@@ -53,7 +53,8 @@ docker run --rm \
   --memory=16G --shm-size=4G \
   -v /path/to/input:/input:ro \
   -v /path/to/output:/output:rw \
-  harbor.eucaim.cancerimage.eu/processing-tools/intracranial-meningioma-segmenter:v1.0.0
+  harbor.eucaim.cancerimage.eu/processing-tools/intracranial-meningioma-segmenter:v2.0.0 \
+  -i /input -o /output
 ```
 
 Where:

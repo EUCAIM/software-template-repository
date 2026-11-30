@@ -2,33 +2,62 @@ import subprocess
 from tqdm import tqdm
 import os
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
-import math
 
 def maybe_make_dir(path):
     os.makedirs(path, exist_ok=True)
     return path
 
-def set_env_paths(input_path: Path) -> str:
-    preprocessed = maybe_make_dir(Path('/tmp/nnUNet_preprocessed'))
-    return (
-        f"nnUNet_raw='{input_path}' "
-        f"nnUNet_preprocessed='{preprocessed}' "
-        f"nnUNet_results='/tmp/'"
-    )
+def set_env_paths(input_path, path):
+    #raw_path = maybe_make_dir(path / 'nnUNet_raw')
+    preprocessed = maybe_make_dir(Path('/tmp') / 'nnUNet_preprocessed')
+    #results =  maybe_make_dir(path / 'nnUNet_results')
+    return f"nnUNet_raw='{input_path}' nnUNet_preprocessed='{preprocessed}' nnUNet_results='/tmp/'"
 
-def get_dataset_info(challenge_name: str) -> str:
-    dataset_map = {
-        "PED": "Dataset041_BraTS2025-PED",
-        "MEN-RT": "Dataset024_BraTS2024-MEN-RT",
-        "MET": "Dataset040_BraTS2025-MET",
-        "MEN": "Dataset042_BraTS2025-MEN"
-    }
-    if challenge_name not in dataset_map:
-        raise ValueError(f"Unsupported challenge name: {challenge_name}")
-    return dataset_map[challenge_name]
+def get_dataset_info(challenge_name: str):
+    '''
+    Returns the corresponding dataset name based on the provided challenge name.
 
-def run_infer_nnunet(input_folder: str, output_folder: str,  challenge_name: str, name,  folds=[0,1,2,3,4], save_npz=True, resenc=False)->list:
+    Parameters:
+    challenge_name (str): Name of the challenge.
+
+    Returns:
+    str: Corresponding dataset name.
+    
+    Raises:
+    Exception: If the challenge name is not compatible.
+    '''
+    
+    if challenge_name=="BraTS-PED":
+        dataset_name = "Dataset021_BraTS2024-PEDs"
+        trainer = "nnUNetTrainer_200epochs"
+        plans="nnUNetPlans"
+        configuration = "3d_fullres"
+    elif challenge_name=="BraTS-SSA":
+        dataset_name = "Dataset022_BraTS2024-SSA"
+        trainer = "nnUNetTrainer_150epochs_CustomSplit_stratified_pretrained_GLI"
+        plans="nnUNetPlans_pretrained_GLI"
+        configuration = "3d_fullres"
+    elif challenge_name=="BraTS-GLI":
+        dataset_name = "Dataset023_BraTS2024-GLI"
+        trainer = "nnUNetTrainer_200epochs"
+        plans="nnUNetPlans"
+        configuration = "3d_fullres"
+    elif challenge_name=="BraTS-MEN-RT":
+        dataset_name = "Dataset024_BraTS2024-MEN-RT"
+        trainer = "nnUNetTrainer_200epochs"
+        plans="nnUNetPlans"
+        configuration = "3d_fullres"
+    elif challenge_name=="BraTS-MET":
+        dataset_name = "Dataset026_BraTS2024-MET"
+        trainer = "nnUNetTrainer_200epochs"
+        plans="nnUNetPlans"
+        configuration = "3d_fullres"
+    else:
+        raise Exception("Challenge name not compatible.")
+    
+    return dataset_name, trainer, plans, configuration
+
+def run_infer_nnunet(input_folder: str, output_folder: str,  challenge_name: str, name,  folds=[0,1,2,3,4], save_npz=True, ensemble=True)->list:
     """_summary_
 
     Args:
@@ -44,37 +73,28 @@ def run_infer_nnunet(input_folder: str, output_folder: str,  challenge_name: str
     """
     
     # Check challenge name and get dataset name
-    dataset_name = get_dataset_info(challenge_name)
-    trainer = "nnUNetTrainer_200epochs"
-    configuration = "3d_fullres"
-    env_set = set_env_paths(input_folder)
-    if resenc:
-        dataset_name = "Dataset043_BraTS2025-MEN-RT" if challenge_name == "MEN-RT" else dataset_name
-        plans = "nnUNetResEncUNetMPlans"
-    else:
-        plans = "nnUNetPlans"
+    dataset_name, trainer, plans, configuration = get_dataset_info(challenge_name)
+    env_set = set_env_paths(input_folder, output_folder)
 
-    npz_path_list = []
-    def run_subprocess_nnunet(fold):
-        output_folder_fold = os.path.join(output_folder, f"fold_{fold}")
-        print(f"Running nnU-Net inference for fold {fold}")
-        cmd = f"{env_set} nnUNetv2_predict -i '{input_folder}' -o '{output_folder_fold}' -d '{dataset_name}' -c '{configuration}' -tr '{trainer}' -p '{plans}' -f '{fold}'"
+    if ensemble:
+        output_folder_fold = os.path.join(output_folder,"ens")
+        print(f"Running nnUnet inference with all folds (ensemble)..")
+        cmd = f"{env_set} nnUNetv2_predict -i '{input_folder}' -o '{output_folder_fold}' -d '{dataset_name}' -c '{configuration}' -tr '{trainer}' -p '{plans}'"
         if(save_npz):
             cmd+=" --save_probabilities"
-        subprocess.run(cmd, shell=True) # Executes the command in the shell
-    
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        executor.map(run_subprocess_nnunet, folds)
-    for fold in tqdm(folds):
-        output_folder_fold = os.path.join(output_folder, f"fold_{fold}")
-        # Check if the output file exists
-        if os.path.exists(os.path.join(output_folder_fold, name+'.npz')):
+        subprocess.run(cmd, shell=True)
+
+        return [Path(os.path.join(output_folder_fold, name+'.npz'))]
+    else:
+        npz_path_list = [] 
+        for fold in tqdm(folds):
+            output_folder_fold = os.path.join(output_folder, f"fold_{fold}")
+            print(f"Running nnU-Net inference for fold {fold}")
+            cmd = f"{env_set} nnUNetv2_predict -i '{input_folder}' -o '{output_folder_fold}' -d '{dataset_name}' -c '{configuration}' -tr '{trainer}' -p '{plans}' -f '{fold}'"
+            if(save_npz):
+                cmd+=" --save_probabilities"
+
+            subprocess.run(cmd, shell=True)  # Executes the command in the shell
             npz_path_list.append(Path(os.path.join(output_folder_fold, name+'.npz')))
-        else:
-            print(f"Segmentation file for fold {fold} not found, skipping.")
-            continue
-    
 
-    return npz_path_list
-
- # Executes the command in the shell
+        return npz_path_list

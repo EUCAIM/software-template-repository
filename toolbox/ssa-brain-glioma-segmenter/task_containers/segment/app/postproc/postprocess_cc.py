@@ -21,28 +21,10 @@ LABEL_MAPPING_FACTORY = {
     "BraTS-MEN-RT": {
         1: "GTV"
     },
-    "BraTS-MEN": {
-        1: "NETC",
-        2: "SNFH",
-        3: "ET"
-    },
     "BraTS-MET": {
         1: "NETC",
         2: "SNFH",
-        3: "ET",
-        4: "RC"
-    },
-    "BraTS-GLI-PRE": {
-        1: "NETC",
-        2: "SNFH",
-        3: "ET",
-        4: "RC"  
-    },
-    "BraTS-GLI-POST": {
-        1: "NETC",
-        2: "SNFH",
-        3: "ET",
-        4: "RC"  
+        3: "ET"
     }
 }
 
@@ -88,9 +70,9 @@ def postprocess_batch(input_files, output_folder, thresholds_dict, label_mapping
     for f in input_files:
         print(f"Processing file {f}")
         save_path = os.path.join(output_folder, os.path.basename(f))
-        # if os.path.exists(save_path):
-        #     print(f"File {save_path} already exists. Skipping.")
-        #     continue
+        if os.path.exists(save_path):
+            print(f"File {save_path} already exists. Skipping.")
+            continue
         # read the file
         pred_orig = nib.load(f).get_fdata()
         # Apply postprocessing

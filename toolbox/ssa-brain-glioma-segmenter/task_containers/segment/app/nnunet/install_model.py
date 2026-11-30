@@ -1,3 +1,4 @@
+
 import zipfile
 import os
 
@@ -31,3 +32,5 @@ def install_model_from_zip(path: str, mednext=False):
     
     with zipfile.ZipFile(path, 'r') as zip_ref:
         zip_ref.extractall(zip_path)
+    # cmd = f"nnUNetv2_install_pretrained_model_from_zip {path}"
+    # subprocess.run(cmd, shell=True)  # Executes the command in the shell

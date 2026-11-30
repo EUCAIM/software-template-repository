@@ -27,8 +27,8 @@ shared_inputs:
 
 shared_outputs:
   - id: output_masks
-    type: Directory
-    doc: Output directory containing predicted segmentation masks.
+    type: File[]
+    doc: Predicted brain tumor segmentation mask files (*.nii.gz).
     source:
       task_id: brain-metastasis-segmenter
       task_output_name: segmentation_masks
@@ -37,6 +37,6 @@ dependencies: []
 
 metadata:
   author: Biomedical Image Technologies (BIT-UPM) & Pediatric Accelerated Intelligence Lab (Children's National Hospital)
-  version: "1.0.0"
+  version: "2.0.0"
   orchestrator:
     additional_metadata: {}

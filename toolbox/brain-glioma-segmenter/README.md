@@ -8,9 +8,9 @@ Performs multi-compartment brain tumor segmentation for pre- and post-treatment 
 The tool is pre-packaged as a containerized solution registered in the EUCAIM Harbor registry.
 
 ## Harbor Registry Information
-- **Image URI:** `harbor.eucaim.cancerimage.eu/processing-tools/brain-glioma-segmenter:v1.0.0`
+- **Image URI:** `harbor.eucaim.cancerimage.eu/processing-tools/brain-glioma-segmenter:v2.0.0`
 - **Architecture:** `x86_64` (`linux/amd64`)
-- **Version:** `1.0.0`
+- **Version:** `2.0.0`
 - **Default User:** `appuser` (non-root UID `1000`)
 
 ## Hardware Requirements
@@ -20,7 +20,7 @@ The tool is pre-packaged as a containerized solution registered in the EUCAIM Ha
 - **Disk:** 15 GB available disk space for temporary inference arrays.
 
 ## Network Requirements
-- **Offline:** `0` incoming/outgoing network connections required at runtime (`--network none`). All model checkpoints and dependencies are bundled or managed locally.
+- **Offline:** `0` incoming/outgoing network connections required at runtime (`--network none`). All model checkpoints (~35 GB) and dependencies are baked directly into the Docker image at build time; no network connection is needed at runtime.
 
 ## Input & Output Specifications
 
@@ -53,7 +53,8 @@ docker run --rm \
   --memory=16G --shm-size=4G \
   -v /path/to/input:/input:ro \
   -v /path/to/output:/output:rw \
-  harbor.eucaim.cancerimage.eu/processing-tools/brain-glioma-segmenter:v1.0.0
+  harbor.eucaim.cancerimage.eu/processing-tools/brain-glioma-segmenter:v2.0.0 \
+  -i /input -o /output
 ```
 
 Where:

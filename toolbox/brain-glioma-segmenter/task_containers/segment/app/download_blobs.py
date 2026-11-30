@@ -7,9 +7,11 @@ import zipfile
 import json
 import shutil
 import time
+import argparse
+from pathlib import Path
 
-# Configuration file path
-CONFIG_FILE = "blobs_config.json"
+# Configuration file path resolved relative to this script
+CONFIG_FILE = str(Path(__file__).resolve().parent / "blobs_config.json")
 
 def load_config():
     try:
@@ -100,7 +102,7 @@ def unzip_file(zip_path, extract_to):
         print(f"Failed to unzip {zip_path}: {e}")
         sys.exit(1)
 
-def main():
+def main(download_only=False, runner_args=None):
     print("Starting weight download...")
     
     config = load_config()
@@ -117,7 +119,6 @@ def main():
         check_path = os.path.join(dest_dir, check_extracted)
         if os.path.exists(check_path):
             print(f"Found existing weights at {check_path}. Skipping download.")
-            # Skip the download loop entirely
             weights_urls = {} 
 
     for filename, url in weights_urls.items():
@@ -132,19 +133,21 @@ def main():
 
     print("All weights ready.")
 
+    if download_only:
+        return
+
     # Pass arguments to the actual runner
-    # The Dockerfile CMD passes arguments to this script, which we forward to runner.py
-    cmd = ["python", "runner.py"] + sys.argv[1:]
+    cmd = ["python", "runner.py"] + (runner_args if runner_args is not None else [])
     print(f"Executing: {' '.join(cmd)}")
     
-    # Replace the current process with runner.py
-    # This ensures runner.py becomes PID 1 (or the main process)
     try:
-        # We need to be in the correct directory for runner.py
         os.chdir("/mlcube_project")
         subprocess.run(cmd, check=True)
     except subprocess.CalledProcessError as e:
         sys.exit(e.returncode)
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Download BraTS GLI model weights.")
+    parser.add_argument("--download-only", action="store_true", help="Download and extract weights without running inference.")
+    parsed, remaining = parser.parse_known_args()
+    main(download_only=parsed.download_only, runner_args=remaining)
