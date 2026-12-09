@@ -13,7 +13,7 @@ doc: >
 
 requirements:
   - class: DockerRequirement
-    dockerPull: harbor.eucaim.cancerimage.eu/ingestion-tools/iqa_dce_tool:1.1-fem
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/iqa_dce_tool:1.2
 
 inputs:
   input_dir:
@@ -55,12 +55,12 @@ outputs:
     outputBinding:
       glob: $(inputs.output_dir)/$(inputs.output_file_name)
 
-baseCommand: [] # entrypoint has the `python src/main.py` command so you just need to pass the additional parameters only
+baseCommand: [python3, /app/IQA_DCE_tool.py] # exactly the Dockerfile ENTRYPOINT
 
 expectedExitCode: 0  
 
 metadata:                 
   author: Georgios Ioannidis, Vassilis Kilintzis
-  version: "1.1"
+  version: "1.2"
   orchestrator:
     network: overlay
