@@ -7,7 +7,7 @@ doc: A Python tool for reducing noise in medical images
 
 requirements:
   - class: DockerRequirement
-    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/deep-learning-noise-reduction:latest
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/deep-learning-noise-reduction:1.1
 
 inputs:
   input_dir:
@@ -42,12 +42,12 @@ outputs:
     outputBinding:
       glob: $(inputs.output_dir_name)
 
-baseCommand: [] # entrypoint has the `python denoiser.py` command so you just need to pass the additional parameters only
+baseCommand: [python, /denoiser/denoiser.py] # exactly the Dockerfile ENTRYPOINT
 
 expectedExitCode: 0  
 
 metadata:                 
   author: Stelios Sfakianakis, Eleftherios Trivyzakis
-  version: "1.0"
+  version: "1.1"
   orchestrator:
     network: overlay
