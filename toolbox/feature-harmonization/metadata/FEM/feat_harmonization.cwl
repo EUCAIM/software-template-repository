@@ -7,7 +7,7 @@ doc: A Python tool that perform harmonization at the imaging feature-level, usin
 
 requirements:
   - class: DockerRequirement
-    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/feat_harmonization:1.5-fem
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/feat_harmonization:1.6
 
 inputs:
   input_dir:
@@ -19,6 +19,8 @@ inputs:
     source: user
     inputBinding:
       position: 1
+      prefix: -i
+      separate: true
 
   output_dir:
     type: Directory
@@ -29,6 +31,8 @@ inputs:
     source: user
     inputBinding:
       position: 2
+      prefix: -o
+      separate: true
 
   manufacturer_model_as_center_effect:
     type: boolean
@@ -57,26 +61,26 @@ outputs:
     type: File
     doc: CSV file containing the harmonized radiomics feature values
     outputBinding:
-      glob: $(inputs.output_dir_name)/harmonized_radiomics.csv
+      glob: $(inputs.output_dir)/harmonized_radiomics.csv
 
   harmonization_estimates:
     type: File
     doc: Python "pickle" file containing the estimates from the ComBat process
     outputBinding:
-      glob: $(inputs.output_dir_name)/harmonization_estimates.pkl
+      glob: $(inputs.output_dir)/harmonization_estimates.pkl
 
   harmonization_info:
     type: File
     doc: Python "pickle" file containing the (debug) information from the ComBat process
     outputBinding:
-      glob: $(inputs.output_dir_name)/harmonization_info.pkl
+      glob: $(inputs.output_dir)/harmonization_info.pkl
 
-baseCommand: [] # entrypoint has the `python /home/ds/featuresharmonization/harmonization.py` command so you just need to pass the additional parameters only
+baseCommand: [python, /app/harmonization.py] # exactly the Dockerfile ENTRYPOINT
 
 expectedExitCode: 0  
 
 metadata:                 
   author: Elisavet Stamoulou, Aikaterini Dovrou
-  version: "1.5"
+  version: "1.6"
   orchestrator:
     network: overlay

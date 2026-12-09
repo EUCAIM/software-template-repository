@@ -1,62 +1,43 @@
 # Use a slim base image to significantly reduce image size
 FROM python:3.9-slim
 
+LABEL name="feat_harmonization"
+LABEL version="1.6"
+
 # Copy the uv binary directly from the official Astral image
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Environment variables setup
+# All runtime setup is done through ENV (no entrypoint script): the FEM replaces the ENTRYPOINT,
+# and the runtime user is set by whoever starts the container (FEM, Jobman or by hand).
+# The virtual environment is activated through PATH; HOME and the matplotlib cache point to /tmp,
+# which any UID can write to.
 ENV DEBIAN_FRONTEND=noninteractive \
-    TF_CPP_MIN_LOG_LEVEL=3 \
-    KMP_AFFINITY=noverbose \
-    GIT_PYTHON_REFRESH=quiet \
+    PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    PATH="/app/.venv/bin:$PATH"
-
-# Set defaults for build arguments
-ARG USER_UID=1000
-ARG USER_GID=1000
-
-# Create non-root user and group, and prevent login
-RUN groupadd -g $USER_GID eucaim && \
-    useradd -r -u $USER_UID -g eucaim -d /home/eucaim -m -s /usr/sbin/nologin eucaim
-
-# Install any necessary dependencies of your tool
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends gosu \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
+    VIRTUAL_ENV=/app/.venv \
+    PATH="/app/.venv/bin:$PATH" \
+    HOME=/tmp \
+    MPLCONFIGDIR=/tmp/matplotlib
 
 # Install system dependencies with cache mounting and cleanup
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends \
-    gosu \
     build-essential \
-    ffmpeg \
-    libsm6 \
-    libxext6 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-
 
 # Install Python dependencies first to maximize Docker layer caching
 COPY app/pyproject.toml app/uv.lock* ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project --no-dev
 
-# Copy application files and model weights
+# Copy the application (read-only for the runtime user; results go to -o)
 COPY app/harmonization.py ./
+RUN chmod 755 /app/harmonization.py
 
-# Ensure input and output directories exist
-RUN mkdir -p input_data output_data
-
-COPY ./entrypoint.sh entrypoint.sh
-
-# Set any necessary executable permissions for non-root user
-RUN chmod 755 /app/entrypoint.sh
-
-ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["./input_data", "./output_data"]
+# Base command as exec-form ENTRYPOINT, no CMD. The CWL baseCommand is exactly the same:
+# baseCommand: [python, /app/harmonization.py]
+ENTRYPOINT ["python", "/app/harmonization.py"]
