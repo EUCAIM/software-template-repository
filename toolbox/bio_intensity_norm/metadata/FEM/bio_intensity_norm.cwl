@@ -15,7 +15,7 @@ doc: >
 
 requirements:
   - class: DockerRequirement
-    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/bio_intensity_norm:1.7-fem
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/bio_intensity_norm:1.8
 
 inputs:
   input_dir:
@@ -56,9 +56,19 @@ inputs:
     hidden: false
     inputBinding:
       position: 4
-      prefix: -f
+      prefix: -m
 
-
+  piece_wise:
+    type: boolean
+    doc: >
+      If specified, the single tissue piece-wise normalization algorithm is applied, using the
+      tissue selected by fat_based / muscle_based (fat when neither is set)
+    default: false
+    required: false
+    hidden: false
+    inputBinding:
+      position: 5
+      prefix: -p
 
 outputs:
   normalized_output_dir:
@@ -67,12 +77,12 @@ outputs:
     outputBinding:
       glob: $(inputs.output_dir)
 
-baseCommand: [] # entrypoint has the `python src/main.py` command so you just need to pass the additional parameters only
+baseCommand: [python, /app/src/main.py] # exactly the Dockerfile ENTRYPOINT
 
 expectedExitCode: 0  
 
 metadata:                 
   author: Aikaterini Dovrou, Stelios Sfakianakis
-  version: "1.7"
+  version: "1.8"
   orchestrator:
     network: overlay
