@@ -15,7 +15,6 @@ raclahe/
 ├── task_containers/
 │   └── raclahe/
 │       ├── dockerfile
-│       ├── entrypoint.sh
 │       └── app/
 │           ├── raclahe.py
 │           ├── utils/
@@ -40,23 +39,33 @@ A single task container, `raclahe`.
 
 | Item | Value |
 | --- | --- |
-| Harbor image | `harbor.eucaim.cancerimage.eu/processing-tools/raclahe:3.0-fem` |
+| Harbor image | `harbor.eucaim.cancerimage.eu/processing-tools/raclahe:3.1` (the same image for FEM, Jobman and manual runs) |
 | Base image | `python:3.8-slim` (TensorFlow 2.2.0 publishes no wheels for Python 3.9+) |
 | Platform | `linux/amd64` |
 | Working directory | `/raclahe` |
-| Entrypoint | `/raclahe/entrypoint.sh` (unmodified platform script) |
-| Default command | `--input-dir ./input_data --output-dir ./output_data` |
-| Runtime user | non-root, dynamic UID/GID via `HOST_UID` / `HOST_GID` / `HOST_USER` |
+| Entrypoint | `["python", "/raclahe/raclahe.py"]` (exec form, no `CMD`); the CWL `baseCommand` is the same |
+| Environment | the virtual environment is activated through `ENV PATH`; `HOME` and the Keras/matplotlib caches point to `/tmp` |
+| Runtime user | set by whoever starts the container (FEM, Jobman, or `docker run --user`); any UID works |
 
 Build:
 
 ```bash
 cd task_containers/raclahe
-docker build --platform linux/amd64 -f dockerfile -t raclahe:3.0-fem .
+docker build --platform linux/amd64 -f dockerfile -t raclahe:3.1 .
 ```
 
 The model weights are downloaded during the build and verified against their
 SHA-256 checksum; see [Model weights](#model-weights) below.
+
+Run by hand:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/test/example_input:/data/in:ro" \
+  -v "$PWD/out:/data/out" \
+  harbor.eucaim.cancerimage.eu/processing-tools/raclahe:3.1 \
+  -i /data/in -o /data/out
+```
 
 ## Input and output
 
@@ -111,7 +120,7 @@ provider. Point the build at any location that serves the file:
 
 ```bash
 docker build --platform linux/amd64 -f dockerfile \
-  --build-arg RACLAHE_WEIGHTS_URL=<url> -t raclahe:3.0-fem .
+  --build-arg RACLAHE_WEIGHTS_URL=<url> -t raclahe:3.1 .
 ```
 
 For a fully offline build, serve a local copy:
@@ -120,7 +129,7 @@ For a fully offline build, serve a local copy:
 python3 -m http.server 8877 --directory /path/holding/the/h5
 docker build --platform linux/amd64 -f dockerfile \
   --build-arg RACLAHE_WEIGHTS_URL=http://host.docker.internal:8877/checkpoint_external.h5 \
-  -t raclahe:3.0-fem .
+  -t raclahe:3.1 .
 ```
 
 The weights are baked into the published Harbor image, so nothing is downloaded
