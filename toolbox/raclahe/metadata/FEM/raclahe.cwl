@@ -10,7 +10,7 @@ doc: >-
 
 requirements:
   - class: DockerRequirement
-    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/raclahe:3.0-fem
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/raclahe:3.1
   - class: ResourceRequirement
     coresMin: 2
     ramMin: 8192
@@ -53,12 +53,12 @@ outputs:
     outputBinding:
       glob: $(inputs.output_dir_name)
 
-baseCommand: [] # the entrypoint already runs `python raclahe.py`; only the additional parameters are passed here
+baseCommand: [python, /raclahe/raclahe.py] # exactly the Dockerfile ENTRYPOINT
 
 expectedExitCode: 0
 
 metadata:
   author: James Zaridis, FORTH
-  version: "3.0-fem"
+  version: "3.1"
   orchestrator:
     network: overlay

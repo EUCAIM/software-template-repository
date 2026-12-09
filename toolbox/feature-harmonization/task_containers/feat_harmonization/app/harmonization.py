@@ -123,8 +123,20 @@ def harmonization(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("INPUT_DIR", help="Input directory")
-    parser.add_argument("OUTPUT_DIR", help="Output directory")
+    parser.add_argument(
+        "-i",
+        "--input-dir",
+        dest="input_dir",
+        required=True,
+        help="Input directory, containing the radiomics.csv and metadata.csv files",
+    )
+    parser.add_argument(
+        "-o",
+        "--output-dir",
+        dest="output_dir",
+        required=True,
+        help="Output directory, where the harmonized features and the ComBat estimates are written",
+    )
 
     parser.add_argument(
         "-M",
@@ -151,17 +163,17 @@ if __name__ == "__main__":
     use_manufacturer_model = args.manufacturerModel
     use_manufacturer = not use_manufacturer_model
 
-    if not os.path.isdir(args.INPUT_DIR):
-        print(f"Invalid INPUT_DIR: {args.INPUT_DIR}")
+    if not os.path.isdir(args.input_dir):
+        print(f"Invalid input directory: {args.input_dir}")
         sys.exit(-1)
 
-    path_in = Path(args.INPUT_DIR)
+    path_in = Path(args.input_dir)
 
-    if not os.path.isdir(args.OUTPUT_DIR):
-        print(f"Invalid OUTPUT_DIR: {args.OUTPUT_DIR}")
+    if not os.path.isdir(args.output_dir):
+        print(f"Invalid output directory: {args.output_dir}")
         sys.exit(-1)
 
-    path_out = Path(args.OUTPUT_DIR)
+    path_out = Path(args.output_dir)
 
     try:
         harmonization(

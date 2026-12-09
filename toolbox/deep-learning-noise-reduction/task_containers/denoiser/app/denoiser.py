@@ -22,6 +22,10 @@ from model_factory import DnCNN
 
 tf.compat.v1.logging.set_verbosity(tf.compat.v1.logging.ERROR)
 
+# Resolved relative to this file so the tool works from any working directory
+# (the FEM does not necessarily keep the image's WORKDIR).
+WEIGHTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "denoiser.h5")
+
 def hypes_generator(input_shape):
     # DEEP LEARNING HYPE-PARAMS
     params = {}
@@ -89,7 +93,7 @@ def denoiser(input_dir, output_dir):
             dnconv.compile(loss=params["loss"], optimizer=params["optimizer"])
 
             # load weights
-            dnconv.load_weights("denoiser.h5")
+            dnconv.load_weights(WEIGHTS_FILE)
 
             # freeze model
             for layer in dnconv.layers:

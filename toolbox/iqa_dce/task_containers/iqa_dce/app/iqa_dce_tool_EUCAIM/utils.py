@@ -205,7 +205,9 @@ def select_slices(image: NDArray):
 
 def extract_radiomics_per_slice(image: NDArray, mask: NDArray):
     """Extract and save radiomic features in a 2D image slice."""
-    radiomics_extractor = RadiomicsExtractor("./radiomicsMR.yaml")
+    radiomics_extractor = RadiomicsExtractor(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "radiomicsMR.yaml")
+    )
 
     image_sitk = sitk.GetImageFromArray(image)
     mask_sitk = sitk.GetImageFromArray(mask)

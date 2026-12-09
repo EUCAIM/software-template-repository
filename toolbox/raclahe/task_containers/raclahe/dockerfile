@@ -3,7 +3,7 @@
 FROM python:3.8-slim
 
 LABEL org.opencontainers.image.title="raclahe" \
-      org.opencontainers.image.version="3.0-fem" \
+      org.opencontainers.image.version="3.1" \
       org.opencontainers.image.description="Region Adaptive CLAHE enhancement for prostate T2-Weighted MR images" \
       org.opencontainers.image.source="https://github.com/dzaridis/RACLAHE_Image_Enhancement_for_CNN_model_segmentation" \
       org.opencontainers.image.licenses="EUPL-1.2" \
@@ -12,28 +12,27 @@ LABEL org.opencontainers.image.title="raclahe" \
 # Copy the uv binary directly from the official Astral image
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Environment variables setup
+# All runtime setup is done through ENV (no entrypoint script): the FEM replaces the ENTRYPOINT,
+# and the runtime user is set by whoever starts the container (FEM, Jobman or by hand).
+# The virtual environment is activated through PATH; HOME and the Keras/matplotlib caches point
+# to /tmp, which any UID can write to.
 ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
     TF_CPP_MIN_LOG_LEVEL=3 \
     KMP_AFFINITY=noverbose \
     GIT_PYTHON_REFRESH=quiet \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    PATH="/raclahe/.venv/bin:$PATH"
-
-# Set defaults for build arguments
-ARG USER_UID=1000
-ARG USER_GID=1000
-
-# Create non-root user and group, and prevent login
-RUN groupadd -g $USER_GID eucaim && \
-    useradd -r -u $USER_UID -g eucaim -d /home/eucaim -m -s /usr/sbin/nologin eucaim
+    VIRTUAL_ENV=/raclahe/.venv \
+    PATH="/raclahe/.venv/bin:$PATH" \
+    HOME=/tmp \
+    KERAS_HOME=/tmp/.keras \
+    MPLCONFIGDIR=/tmp/matplotlib
 
 # Install system dependencies with cache mounting and cleanup
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends \
-    gosu \
     build-essential \
     ca-certificates \
     curl \
@@ -71,13 +70,9 @@ RUN mkdir -p bbox_weights && \
          -o bbox_weights/checkpoint_external.h5 "${RACLAHE_WEIGHTS_URL}" && \
     echo "${RACLAHE_WEIGHTS_SHA256}  bbox_weights/checkpoint_external.h5" | sha256sum -c -
 
-# Ensure input and output directories exist
-RUN mkdir -p input_data output_data
+# Application files and weights are read-only for the runtime user; results go to -o
+RUN chmod 755 /raclahe/raclahe.py
 
-COPY ./entrypoint.sh entrypoint.sh
-
-# Set any necessary executable permissions for non-root user
-RUN chmod 755 /raclahe/entrypoint.sh
-
-ENTRYPOINT ["/raclahe/entrypoint.sh"]
-CMD ["--input-dir", "./input_data", "--output-dir", "./output_data"]
+# Base command as exec-form ENTRYPOINT, no CMD. The CWL baseCommand is exactly the same:
+# baseCommand: [python, /raclahe/raclahe.py]
+ENTRYPOINT ["python", "/raclahe/raclahe.py"]

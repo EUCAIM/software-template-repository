@@ -40,6 +40,6 @@ dependencies: []
 
 metadata:
   author: James Zaridis, FORTH
-  version: "3.0-fem"
+  version: "3.1"
   orchestrator:
     additional_metadata: {}

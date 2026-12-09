@@ -1,6 +1,8 @@
 import argparse
 from datetime import datetime
 import os
+import shutil
+import tempfile
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -14,6 +16,11 @@ from utils import (
     read_pickle,
     remove_unessesary_files,
 )
+
+# Resolved relative to this file so the tool works from any working directory (the FEM does not
+# necessarily keep the image's WORKDIR, and the runtime user cannot write there).
+APP_DIR = Path(__file__).resolve().parent
+MODEL_FILE = APP_DIR / "mama_mia_RV_retrained_model_parameters_v3.pickle"
 
 
 def parse_args():
@@ -62,7 +69,7 @@ if __name__ == "__main__":
     args = parse_args()
 
     # --- 1. Handle Input Folder (-i) ---
-    default_patients = Path("./inputFolder")
+    default_patients = APP_DIR / "inputFolder"
     if args.input:
         provided_input = Path(args.input)
         path_patients = (
@@ -85,8 +92,8 @@ if __name__ == "__main__":
         f"[*] Filename:    {output_filename if output_filename else '[Auto-generate with timestamp]'}"
     )
 
-    path_masks = Path("./masks")
-    path_masks.mkdir(parents=True, exist_ok=True)
+    # Intermediate background masks go to a private temporary directory, removed at exit
+    path_masks = Path(tempfile.mkdtemp(prefix="iqa_dce_masks_"))
 
     # Recursive check: returns (1/0, dict of {patient_id: absolute_path})
     status, patient_files_map = folder_structure_check_new(path_patients)
@@ -131,7 +138,7 @@ if __name__ == "__main__":
         )
 
         # Import trained model
-        model = read_pickle("mama_mia_RV_retrained_model_parameters_v3.pickle")
+        model = read_pickle(MODEL_FILE)
         classifier = model["classifier"]
         scaler = model["scaler"]
         best_features = model["best_features"]
@@ -174,3 +181,5 @@ if __name__ == "__main__":
         print(f"[*] Image quality predictions saved as CSV in: {output_filename}")
     else:
         print("Execution has stopped due to invalid folder structure or no data.")
+
+    shutil.rmtree(path_masks, ignore_errors=True)

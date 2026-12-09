@@ -26,15 +26,15 @@ learning`;`U-Net`;`Prostatic zones`
 
 First go to the dir, eg. `cd raclahe`
 
-Build container: `docker build -t raclahe:3.0-fem -f dockerfile .`
+Build container: `docker build -t raclahe:3.1 -f dockerfile .`
 
 Run container:
 
 ```
-docker run \
+docker run --rm --user "$(id -u):$(id -g)" \
    -v /your/path/of/input_data:/input \
    -v /your/output/folder:/output \
-   raclahe:3.0-fem --input-dir /input --output-dir /output
+   raclahe:3.1 --input-dir /input --output-dir /output
 ```
 
 eg. /your/path/of/input_data - provide the path for your data
@@ -61,7 +61,9 @@ the same format as the input (NIfTI in, NIfTI out; DICOM in, DICOM out).
 | --- | --- | --- |
 | `-i`, `--input-dir` | Folder with one sub-directory per patient | `./input_data` |
 | `-o`, `--output-dir` | Folder where enhanced studies are written | `./output_data` |
-| `-w`, `--weights` | Bounding-box U-Net weights (`.h5`) | `./bbox_weights/checkpoint_external.h5` |
+| `-w`, `--weights` | Bounding-box U-Net weights (`.h5`) | `/raclahe/bbox_weights/checkpoint_external.h5` |
+
+The container image has no default command, so always pass `-i` and `-o`.
 
 ### Note on the model weights
 
@@ -70,7 +72,7 @@ The dockerfile downloads it during the build and checks its SHA-256, so an
 ordinary `docker build` needs no extra step. To build from a different location:
 
 ```
-docker build -f dockerfile --build-arg RACLAHE_WEIGHTS_URL=<url> -t raclahe:3.0-fem .
+docker build -f dockerfile --build-arg RACLAHE_WEIGHTS_URL=<url> -t raclahe:3.1 .
 ```
 
 If the weights are missing at run time the container exits non-zero with

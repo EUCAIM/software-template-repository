@@ -21,23 +21,27 @@ The **output** is the harmonized radiomic features for all patients, which are s
 
 The tool is dockerized. 
 
-1.	Download the latest version of the docker image (harmonization_v1.5.tar)
-2.	Load the docker image by running the following command (assuming you are in the same directory as the tar file):
->	docker load -i harmonization_v1.5.tar
-3.	Run the following command in order to create a container and instantiate the docker image:
+1.	Pull the docker image from the EUCAIM Harbor:
+>	docker pull harbor.eucaim.cancerimage.eu/processing-tools/feat_harmonization:1.6
+2.	Run the following command in order to create a container and instantiate the docker image:
 
 ```
-docker run --rm \
-  -v "your_input_path:/data/input" \
-  -v "your_output_path/:/data/output"
- harmonization:1.5 /data/input /data/output [-h] [-M] [-c]
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "your_input_path:/data/input:ro" \
+  -v "your_output_path/:/data/output" \
+  harbor.eucaim.cancerimage.eu/processing-tools/feat_harmonization:1.6 \
+  -i /data/input -o /data/output [-h] [-M] [-c]
 ```
+
+The image's `ENTRYPOINT` is `python /app/harmonization.py`, so only the options are passed. The
+container runs as whatever user starts it (`--user` above), and that user needs write access to
+the output directory.
 
 where *your_input_path* is the folders path that contains the radiomics and the metadata csv files. *your_output_path* is the output dictory path where the harmonized radiomic features and the harmonization parameters files are stored.
 
 The two mandatory arguments:
-  * INPUT_DIR: the path that contains the radiomic features and the corresponding metadata of each patient.
-  * OUTPUT_DIR: the path where the harmonized radiomic features for all patients will be saved
+  * `-i`, `--input-dir`: the path that contains the radiomic features and the corresponding metadata of each patient.
+  * `-o`, `--output-dir`: the path where the harmonized radiomic features for all patients will be saved
 
 Other available arguments:
 

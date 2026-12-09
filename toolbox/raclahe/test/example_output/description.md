@@ -18,10 +18,10 @@ is named after the **patient directory**, not after the input file, so
 ## Reproducing
 
 ```bash
-docker run --rm \
+docker run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/test/example_input:/data/in:ro" \
   -v "$PWD/test/example_output:/data/out" \
-  harbor.eucaim.cancerimage.eu/processing-tools/raclahe:3.0-fem \
+  harbor.eucaim.cancerimage.eu/processing-tools/raclahe:3.1 \
   -i /data/in -o /data/out
 ```
 
@@ -94,10 +94,8 @@ patient-001 nifti saved succesfully
 RACLAHE finished: 1 succeeded, 0 failed, output written to /data/out/RACLAHE OUTPUT
 ```
 
-The `entrypoint.sh` lines reporting the runtime user are written to stderr and
-precede this output.
-
 ### 6. Ownership
 
-Output files must be owned by `HOST_UID:HOST_GID` when the platform injects
-them, and by `1000:1000` otherwise. Nothing may be owned by root.
+The container runs as whatever user starts it (FEM, Jobman, or `docker run
+--user`), so output files are owned by that UID:GID. Nothing may be owned by
+root unless the container was started as root.
