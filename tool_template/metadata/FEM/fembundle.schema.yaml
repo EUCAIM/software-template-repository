@@ -1,11 +1,48 @@
 # fembundle.schema.yaml
 # FEMBundle — groups FEMTasks into an execution unit with a mode
 # (standalone | distributed | federated) and roles.
+#
+# DESIGN RULES
+# 1. Bundles declare SHAPE, not PLACEMENT. `execution_sites` does NOT exist
+#    at this level; the workflow declares site slots and filled_params binds
+#    concrete sites to them.
+# 2. IMPLICIT PROMOTION: every task input/output that is NOT captured by
+#    `shared_inputs` / `shared_outputs` is automatically promoted to the
+#    bundle interface under the name `<task_id>.<input_id>`. Hidden inputs are
+#    promoted too, so a workflow connection can reach them (e.g.
+#    flcore-client-task.stats); being hidden only keeps them out of the form.
+#    `shared_inputs` exists to (a) expose ONE knob that fans out to several
+#    tasks and (b) give it a bundle-level name/doc/default.
+# 3. Mode/shape validation:
+#      standalone  -> exactly one task, multiplicity single
+#      distributed -> role worker only; at least one task with multiplicity
+#                     multiple
+#      federated   -> exactly one task with role server (multiplicity single)
+#                     and >=1 task with role client (multiplicity multiple,
+#                     min >= 1; >= 2 recommended for meaningful FL)
+# 4. SCATTER (v3), as in a CWL workflow step: `scatter` lists the inputs of a task
+#    that may have SEVERAL values on one node; the task is then copied once per
+#    value. It is a property of how the bundle uses the task, not of the task:
+#    the task only describes ONE execution. In the plan every task is copied
+#    once per node, and once per value on that node if it has scattered inputs.
+#      dotproduct        -> (default) values are paired BY POSITION: on each node
+#                           all scattered inputs need the same number of values,
+#                           and the n-th copy gets the n-th value of each.
+#      flat_crossproduct -> one copy per COMBINATION of values; the first input
+#                           of `scatter` varies slowest. At most 100 per node.
+#    All copies of a node must write different file names: nothing checks it.
+#    An input that is not scattered has the same value in all the copies of a
+#    node; if its type is an array, every copy gets the whole list.
+#    MULTIPLICITY COUNTS COPIES, NOT SITES. Whether a tool may run several times
+#    on one node is declared by the task itself (`max_per_site`).
+# 5. TYPES (v3): <type> is the same list as in femtask.schema. A shared_input
+#    must have the type of every task input it targets.
 
 cwlVersion: v1.2
 class: FEMBundle
 
-id: string
+id: string                     # Unique bundle id. The API stores and returns
+                               # it as `_id`.
 label: string
 doc: string
 
@@ -16,15 +53,22 @@ tasks:
     role: server | client | worker
     multiplicity:
       type: single | multiple
-      min: int                 # Optional, default 1. Only for type: multiple
+      min: int                 # Optional, default 1. Only for type: multiple.
+                               # Minimum number of copies, all sites together.
       max: int | null          # Optional, null = unbounded
       doc: string              # e.g. "1 server", "one client per dataset"
+    scatter: [string]          # v3. Optional. Ids of inputs of this task (not fed
+                               # by a connection) that may have several values
+                               # on one node. All the targets of a workflow
+                               # input must be scattered, or none of them.
+    scatterMethod: dotproduct | flat_crossproduct
+                               # v3. Optional, default dotproduct.
 
 # Bundle-level knobs that fan out to one or more task inputs.
 # A task input captured here is NOT implicitly promoted anymore.
 shared_inputs:
   - id: string                 # Bundle-level name (what the workflow sees)
-    type: string | int | float | boolean | File | Directory | string[]
+    type: <type>
     doc: string
     required: boolean
     default: any | null
@@ -37,12 +81,12 @@ shared_inputs:
 # Bundle-level outputs re-exported from a task output.
 # Task outputs not listed here are implicitly promoted as
 # <task_id>.<output_id>.
-# NOTE: outputs of a multiplicity: multiple task remain per-instance at this
-# level (one file per node). How they surface as a single result is decided
-# at the workflow layer (`collect`) or by a connection (`delivery`).
+# NOTE: outputs of a multiplicity: multiple task remain per-copy at this level
+# (one per node, or one per scattered value on each node). How they surface as a
+# single result is decided at the workflow layer (`collect`) or by a connection (`delivery`).
 shared_outputs:
   - id: string
-    type: File | Directory | string[]
+    type: <type>               # Same as the task output
     doc: string
     source:
       task_id: string

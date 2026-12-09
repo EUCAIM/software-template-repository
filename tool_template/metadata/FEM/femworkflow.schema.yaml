@@ -1,15 +1,53 @@
 # femworkflow.schema.yaml
 # FEMWorkflow — composes FEMBundles, declares the user-facing interface
 # (THE FORM), site slots, and inter-bundle connections.
+#
+# DESIGN RULES
+# 1. THE FORM IS GENERATED FROM `inputs` OF THIS FILE AND NOTHING ELSE.
+#    The web app renders one field per non-hidden workflow input, using
+#    type/doc/required/default/constraints/scope. Anything not surfaced
+#    here resolves through defaults down the chain and can't be filled in. If it
+#    is required and has no default, planning does not fail: the tool does, at
+#    run time.
+# 2. Value resolution order at run time (first match wins):
+#      filled_params value  >  workflow default  >  bundle default  >  task default
+#    `default: null` never wins: it falls through to the next level.
+# 3. This file is IMMUTABLE. User choices (values, selected sites and per-node
+#    values) live in filled_params (filledparams.schema).
+# 4. `scope` on an input:
+#      global   -> one value, injected everywhere
+#      per_node -> one value per site the user selected for the targeted slot;
+#                  required means "one value per selected site".
+# 5. SEVERAL VALUES (v3). `type` is ALWAYS the type of one execution's value and
+#    matches the task input. There are two ways of having several values:
+#      array type (FilePath[])  -> ONE execution gets the whole list.
+#      scattered input          -> one execution per value. The bundle declares
+#                                  it (fembundle.schema rule 4); the form then
+#                                  asks for a LIST of values of `type`, one list
+#                                  per site if the scope is per_node.
+# 6. Site slots:
+#      kind: single -> exactly one concrete site
+#      kind: group  -> N sites, chosen in the form (bounded by min/max)
+#    `selection: user` -> chosen in the form; `fixed` -> pinned in `value`.
+#    min/max count SITES, and a site is listed only once (v3): two datasets on
+#    one site are two values of a scattered input, or one list.
+# 7. TYPES (v3): <type> is the same list as in femtask.schema. An input must have
+#    the type of the inputs it targets.
+#    File vs FilePath/DirPath (femtask.schema rule 6): a File input is uploaded
+#    in the form; with scope: global ONE upload is copied to every node, with
+#    scope: per_node there is one upload per site. A FilePath/DirPath input is a
+#    path that already exists on the node, so it is usually scope: per_node
+#    (global only if every node has the same path).
 
 cwlVersion: v1.2
 class: FEMWorkflow
 
-id: string
+id: string                     # Unique workflow id. The API stores and returns
+                               # it as `_id`.
 label: string
 doc: string
 
-# ---- Site slots (symbolic; bound to real sites by the submission) ----------
+# ---- Site slots (symbolic; bound to real sites by filled_params) ----------
 execution_sites:
   - alias: string              # Symbolic name referenced by bundles/inputs
     kind: single | group
@@ -27,13 +65,14 @@ bundles:
       - role: server | client | worker
         site: alias            # A slot alias from execution_sites.
                                # role with multiplicity multiple -> the slot
-                               # should be kind: group (one task instance per
-                               # concrete site in the group).
+                               # should be kind: group (one copy per concrete
+                               # site in the group, or one per scattered value
+                               # on it).
 
 # ---- THE FORM ----------------------------------------------------------------
 inputs:
   - id: string
-    type: string | int | float | boolean | File | Directory | string[]
+    type: <type>
     doc: string                # Shown as the field's help text
     required: boolean
     default: any | null
@@ -48,10 +87,11 @@ inputs:
 
 # ---- Workflow-level outputs ---------------------------------------------------
 # When the source task has multiplicity: multiple there are N files, one per
-# instance; `collect` defines how they surface as ONE workflow output.
+# copy; `collect` defines how they surface as ONE workflow output.
 outputs:
   - id: string
-    type: File | Directory | string[]
+    type: <type>               # File / File[] to be downloadable: a FilePath
+                               # or DirPath output stays on its node.
     doc: string
     source:
       bundle_id: string
@@ -63,8 +103,9 @@ outputs:
                                # array -> File[] in instantiation order
                                #          (order not guaranteed meaningful)
                                # zip   -> single archive built by the
-                               #          orchestrator, one folder per site
-                               #          alias (e.g. eucaim/report.json)
+                               #          orchestrator, one folder per copy,
+                               #          named after the copy's id (e.g.
+                               #          checkresources-task.eucaim.1/report.json)
 
 # ---- Inter-bundle connections --------------------------------------------------
 connections:
@@ -77,18 +118,34 @@ connections:
     value: string              # type: status only, e.g. RUNNING
     delivery: matched | gather | broadcast
                                # type: file only. How N source files map onto
-                               # M target instances. Default: matched.
-                               # matched   -> pair instances by site alias;
+                               # M target copies. Default: matched. The plan
+                               # resolves it to copy ids, in `links`.
+                               # Types: the input has the type of the output
+                               # (or its array). File/File[] can cross sites:
+                               # the orchestrator downloads and copies them.
+                               # FilePath/DirPath only reach copies on the SAME
+                               # site as their producer (checked on the plan);
+                               # File never feeds FilePath/DirPath, nor the
+                               # other way round.
+                               # matched   -> between copies on the same site;
                                #              VALID ONLY when the producing and
                                #              consuming roles bind to the SAME
                                #              site slot (validator enforces).
+                               #              On each site (v3):
+                               #              N = M  n-th copy feeds n-th copy
+                               #              M = 1  the copy gets the files of
+                               #                     all N (input must be an
+                               #                     array if N>1)
+                               #              N = 1  every copy gets that file
+                               #              other  validation error
                                # gather    -> all N source files delivered to a
-                               #              single target instance; receiving
-                               #              input type must be File[] or
-                               #              Directory.
+                               #              single target copy; receiving input
+                               #              type must be an array (File[]).
+                               #              The producers are usually on other
+                               #              sites, so the output must be File.
                                # broadcast -> single source file copied to all
-                               #              M target instances; source must
-                               #              be multiplicity single.
+                               #              M target copies; source must be a
+                               #              single copy.
     from:
       bundle_id: string
       output_name: string      # type: file only

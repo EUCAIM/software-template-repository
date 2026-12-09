@@ -1,77 +1,144 @@
 # femtask.schema.yaml
 # FEMTask — FEM equivalent of a CWL CommandLineTool.
+#
+# DESIGN RULES
+# 1. There is ONE input mechanism: `inputs`. Whether the user sees an input in
+#    the web form is controlled by `hidden`, and who provides its value is
+#    controlled by `source`.
+# 2. `required` and `default` are validation/form concerns and live at the
+#    input level, NOT inside `inputBinding` (which only describes how the
+#    value is rendered on the command line).
+# 3. `default: null` means "no default at this level". A `required: true`
+#    input with no value in filled_params is a validation error, even if it
+#    had a default that the user deleted in the form. In filled_params, an input
+#    that is left out takes its default; an explicit null is a deleted value.
+# 4. Expressions exist in ONE place only: $(inputs.<id>) interpolation inside
+#    `outputBinding.glob` (e.g. round_$(inputs.num_rounds)_weights.joblib).
+#    There is no runtime-injection mechanism: values that vary per node or per
+#    dataset are ordinary inputs, declared with scope: per_node at the workflow
+#    layer (and scattered by the bundle) and filled through the form.
+# 5. A TASK DESCRIBES ONE EXECUTION (v3). An input that takes several values in
+#    one execution has an array type (FilePath[], string[], ...), and says how
+#    they are passed with inputBinding. An input that takes ONE value has a plain
+#    type; running the task several times, once per value, is declared by the
+#    bundle (`scatter`, see fembundle.schema rule 4) and unknown to the task.
+# 6. TYPES (v3). <type> is one of
+#      string | int | float | boolean | File | FilePath | DirPath
+#    or an array of one of them: string[], int[], File[], FilePath[], ...
+#    Values are never converted: "5" is not an int, 1 is not a boolean. An int
+#    is accepted where a float is expected. Every default must be valid for its
+#    own type and constraints.
+#    Files come in two kinds, depending on WHO moves the content:
+#      File      -> moved by the orchestrator. As an input, the user uploads it
+#                   in the web form and it is copied to the node before the task
+#                   runs (or it arrives through a connection). As an output, it
+#                   is downloaded from the node to the orchestrator.
+#      FilePath  -> a file that is already on the node (e.g. a dataset). Only
+#                   its path travels, never its content.
+#      DirPath   -> the same, for a directory on the node.
+#    A FilePath/DirPath means nothing on another node: a connection can only
+#    hand one on to a task on the same site (femworkflow.schema, `delivery`).
+#    File and FilePath/DirPath never mix: use File to move a file between sites.
+# 7. PATHS ARE CONTAINER PATHS. The tool only sees what `requirements.volumes`
+#    mounts, so a FilePath/DirPath value or an output path is given as seen
+#    inside the container (e.g. /data/ds1, /sandbox/summary.json), not as the
+#    path on the node.
 
 cwlVersion: v1.2
 class: FEMTask
 
-id: string                     # Machine-readable, unique task id
+id: string                     # Machine-readable, unique task id. The API
+                               # stores and returns it as `_id`.
 label: string                  # Human-readable name
 doc: string                    # Description
 
+# A MAP keyed by requirement name (CWL's map form), NOT a list. Never
+# user-facing and never filled in by the form: the orchestrator copies the
+# whole section, as it is, into every copy of the task in the plan, so a key
+# that is not listed here is carried through too.
 requirements:
-  - class: DockerRequirement
-    dockerPull: string         # Full image URL (tag included, Harbor registry)
-  - class: EnvVarRequirement   # Optional. Keep to a minimum; never user-facing
-    envDef:
-      - envName: string
-        envValue: string
-  - class: ResourceRequirement # Optional
+  DockerRequirement:
+    dockerPull: string         # Full image URL, tag included (Harbor registry)
+    dockerRepository: string   # Optional. Registry + project, e.g.
+                               # harbor.eucaim.cancerimage.eu/processing-tools/
+    dockerImage: string        # Optional. Image name, e.g. flcore-server
+    dockerTag: string          # Optional. e.g. latest
+                               # dockerPull == dockerRepository + dockerImage
+                               # + ":" + dockerTag when all are given.
+  env_vars:                    # Optional. Environment variables of the
+    <NAME>: string             # container, {NAME: value}. Keep to a minimum.
+  volumes:                     # Optional. Docker-style mounts
+    - host_path: string        # Path on the node. May use %%data_path%%,
+                               # %%sandbox_host%%, %%user_id%%, %%execution_id%%
+      container_path: string   # Path inside the container; append ":ro" to
+                               # mount it read-only (e.g. /data:ro)
+  ResourceRequirement:         # Optional
     coresMin: int              # Minimum CPU cores
     ramMin: int                # Minimum RAM in MB
-  - class: CUDARequirement     # Optional, for GPU tasks
+  CUDARequirement:             # Optional, for GPU tasks
     cudaVersionMin: string
     cudaComputeCapability: string
     cudaDeviceCountMin: int
-  - class: InitialWorkDirRequirement  # Optional: volumes mounted at runtime
-    listing:                          # (filled per-node by the deployment)
-      - entryname: string
-        entry: string
-        writable: boolean      # Optional, default false
 
 baseCommand: [string]          # Array form, e.g. [python3, client_cmd.py]
 
 inputs:
   - id: string                 # Unique within the task
-    type: string | int | float | boolean | File | Directory | string[]
+    type: <type>
     doc: string
-    required: boolean          # A value MUST exist at submission time.
+    required: boolean          # A value MUST exist when the form is sent.
                                # The default pre-fills the form; if the user
                                # clears it, validation fails.
     default: any | null        # null = no default
     hidden: boolean            # Optional, default false.
                                # true  -> never rendered in any form.
                                #          Must then have a default OR
-                               #          source: connection.
-                               # false -> promoted (implicitly) to the bundle
-                               #          and eligible to appear in the form
-                               #          via the workflow layer.
+                               #          source: connection (validated).
+                               # false -> eligible to appear in the form via
+                               #          the workflow layer.
+                               # Either way the input is promoted to the
+                               # bundle (fembundle.schema rule 2).
     source: user | connection
                                # user       -> value comes from the web form
                                #               (through workflow inputs /
-                               #               submission; per-node values
+                               #               filled_params; per-node values
                                #               included)
-                               # connection -> value (a File) arrives through
-                               #               a workflow `connections` entry
+                               # connection -> value (File, File[], FilePath,
+                               #               FilePath[], DirPath or DirPath[])
+                               #               arrives through a workflow
+                               #               `connections` entry
     constraints:               # Optional; consumed by the form generator
       enum: [any]              # Closed list of allowed values
       min: number              # For numeric types
       max: number
-      pattern: string          # Regex for strings
+      pattern: string          # Regex for strings; must match the WHOLE string
     inputBinding:              # How the value is rendered on the CLI.
       position: int            # Ordering only — nothing else lives here.
       prefix: string
       separate: boolean        # true: --x VALUE ; false: --x=VALUE
       itemSeparator: string    # For array types, e.g. "," -> --labels a,b,c
                                # Omit to repeat the prefix per item.
+                               # A gather connection fills a File[] input with
+                               # all the files (one per producing copy).
 
 outputs:
   - id: string
-    type: File | Directory | string[]
+    type: string | int | float | boolean | File | FilePath | DirPath
+          # or an array of one of them (string[], File[], FilePath[], ...).
+          # File: downloaded to the orchestrator (it can feed a task on another
+          # site, or be a workflow output). FilePath/DirPath: stays on the
+          # node, only its path is reported.
     doc: string
     outputBinding:
-      glob: string             # $(inputs.*) interpolation allowed
+      glob: string             # $(inputs.*) interpolation allowed. For an id
+                               # with a hyphen use $(inputs['INPUT-ID'])
 
 expectedExitCode: int          # Default 0
+
+max_per_site: int | null       # v3. Optional, null = unbounded. How many copies
+                               # of this task one node can hold in an execution.
+                               # 1 -> the tool can't run twice on a node: two
+                               # scattered values there are a validation error.
 
 metadata:
   author: string

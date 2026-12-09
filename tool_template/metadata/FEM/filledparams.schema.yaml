@@ -1,0 +1,67 @@
+# filledparams.schema.yaml
+# filled_params — what the web form sends back: get_workflow_params()'s own
+# structure with every descriptor trimmed down to the chosen value. The workflow
+# id travels next to it, not inside. It is shown as YAML; the API uses JSON.
+#
+# ROUND TRIP
+#   1. get_workflow_params() returns the inputs of a FEMWorkflow, grouped. Bundle
+#      and task inputs the workflow does not list are not part of the form.
+#   2. The web app renders: (a) site pickers for every execution_sites slot with
+#      selection: user, (b) one field per scope: global parameter, (c) one field
+#      per selected site for scope: per_node. A parameter with "multiple": true
+#      (scattered by its bundle) is a list of fields instead of one. The datasets
+#      a user can choose on each site come from the dataset catalogue.
+#      Which sites a per_node parameter needs: get_workflow_params() gives every
+#      parameter "execution_sites", the aliases of the slots its tasks run on;
+#      the fields are one per site selected in those slots (their union, if
+#      several). Every slot also lists, in "bundles", the bundles bound to it:
+#      [{bundle_id, role}].
+#      A File parameter is an upload field; a FilePath/DirPath parameter is a
+#      path on the node, typed in or picked from the catalogue.
+#   3. Submitting the form emits THIS structure. Definitions are never edited.
+#   4. get_filled_workflow() validates it and resolves values:
+#      filled_params > workflow default > bundle default > task default.
+#
+# VALIDATION
+#   - Every required global parameter has a value here or a default somewhere.
+#     One left out takes its default; an explicit null is a value the user
+#     deleted, which is an error if it is required.
+#   - Every required per_node parameter has a value (at least one, if it is
+#     scattered) for EVERY site its task runs on.
+#   - On each site, the scattered inputs of a task have the same number of values.
+#   - Only a scattered or array input has a list.
+#   - No value for a site the task does not run on, and no name that is not
+#     a workflow input.
+#   - Every value has the type and respects the constraints of its input.
+#   - Site counts respect each slot's kind/min/max; no site is listed twice.
+#   - Copy counts respect the multiplicity and the task's max_per_site.
+
+# Workflow inputs that target more than one bundle (NOT the same as
+# scope: global).
+- global:
+    - name: string             # Workflow input id
+      value: <value>
+
+# Concrete sites bound to the workflow's symbolic slots
+- execution_sites:
+    - alias: string
+      value: string | [string] # single slot -> string; group slot -> list
+
+# One group per bundle
+- <bundle_id>:
+    - name: string             # Workflow input id
+      value: <value>
+
+# <value> depends on the scope of the parameter and on whether its task is
+# scattered over it ("multiple": true). V is a value of the parameter's type.
+#
+#                not scattered                 scattered
+#   global       V                             [V, ...]  same list on every site
+#   per_node     {<site>: V}, or V for all     {<site>: [V, ...]}
+#
+#   A scattered parameter makes one copy of the task per item. Position n of every
+#   scattered input of a task belongs to the same copy. A single value may be given
+#   without the list, unless V is itself a list. If V's type is an array (string[],
+#   FilePath[], ...) V is a list, which goes whole to one execution.
+#   If V's type is File, V refers to the file uploaded in the form (format still
+#   to be decided). If it is FilePath or DirPath, V is a path on the node.
