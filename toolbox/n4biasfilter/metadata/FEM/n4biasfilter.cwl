@@ -7,7 +7,7 @@ doc: A Python tool that performs image pre-processing to reduce the bias field e
 
 requirements:
   - class: DockerRequirement
-    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/n4filter:fem
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/n4filter:1.9
 
 inputs:
   input_dir:
@@ -91,12 +91,12 @@ outputs:
     outputBinding:
       glob: $(inputs.output_dir)/N4_filtered
 
-baseCommand: [] # entrypoint has the `python src/main.py` command so you just need to pass the additional parameters only
+baseCommand: [python, /home/ds/n4biasfilter/src/main.py] # exactly the Dockerfile ENTRYPOINT
 
 expectedExitCode: 0  
 
 metadata:                 
   author: Aikaterini Dovrou, Stelios Sfakianakis
-  version: "1.8"
+  version: "1.9"
   orchestrator:
     network: overlay
