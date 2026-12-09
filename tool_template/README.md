@@ -86,8 +86,6 @@ ENTRYPOINT ["python", "/app/run.py"]
 
 At container startup:
 
-- [ ] **No `entrypoint.sh`.** Remove it, and any use of `gosu`, `su` or `sudo`. The runtime user is set by whoever starts the container (FEM, Jobman or a person running it by hand).
-
 1. The runtime user is set by whoever starts the container (FEM, Jobman or a person running it by hand)
 2. The command specified by `ENTRYPOINT` is executed, followed by the runtime arguments.
 
