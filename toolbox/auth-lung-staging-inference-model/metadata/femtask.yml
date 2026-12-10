@@ -1,0 +1,114 @@
+cwlVersion: v1.2
+class: FEMTask
+
+id: lung-staging-classifier
+label: Lung Cancer Staging Classification (Early vs Advanced)
+doc: |
+  FEM atomic task for lung cancer stage classification (early I/II vs
+  advanced III/IV). Uses CT radiomic features (26 RFE-selected features
+  from tumour and non-tumour lung regions), DICOM scanner metadata, and
+  patient age to run a Random Forest inference.
+  Optionally generates LIME or ANCHOR XAI explanations.
+
+requirements:
+  - class: DockerRequirement
+    # Pinned image tag in the EUCAIM Harbor registry (no latest / untagged).
+    dockerPull: harbor.eucaim.cancerimage.eu/processing-tools/auth-lung-staging-inference-model:1.1.0
+
+  - class: ResourceRequirement
+    coresMin: 2
+    ramMin: 8192
+
+# Exactly matches the Dockerfile_not_api ENTRYPOINT ["python3", "src/main.py"],
+# executed from WORKDIR /usr/application.
+# Input and output locations are passed as CLI arguments (--input, --output,
+# --user-vars; see inputBinding below) so FEM and Jobman can place them in the
+# run-time sandbox - the tool no longer reads/writes fixed /tmp locations.
+# clinical_template is also a CLI flag rather than a value buried in
+# user_vars.json, since FEM can only rewrite real CWL inputs. The model file is
+# NOT a CWL input: exactly one model ships per image build, so the container
+# discovers it on disk.
+baseCommand: [python3, src/main.py]
+
+inputs:
+  - id: input_data_dir
+    type: Directory
+    doc: |
+      Patient imaging and clinical data directory, following the EUCAIM CDM.
+      Mounted at /tmp/input/data. Expected contents:
+        imaging_data/<patient_id>/<study_uid>/<series_uid>/*.dcm
+          — one series_uid folder is the source CT series (Modality=CT)
+          — one series_uid folder is the tumour segmentation, a single
+            multi-frame DICOM SEG instance (Modality=SEG) referencing the
+            CT series via ReferencedSeriesSequence
+        <clinical_template> — CDM clinical_mandatory_view.csv-style table,
+          containing at least the patient_id and age for this patient
+    required: true
+    hidden: true
+    source: connection
+    inputBinding:
+      prefix: --input
+
+  - id: clinical_template
+    type: string
+    doc: Filename of the clinical CSV (e.g. clinical_mandatory_view.csv) present in input_data_dir.
+    required: true
+    hidden: false
+    source: user
+    inputBinding:
+      prefix: --clinical-template
+
+  - id: user_vars_config
+    type: File
+    doc: |
+      User configuration JSON. Required fields:
+        Debug (bool)                  — reuse cached radiomics CSV from a prior run
+        save_intermediate_data (bool) — persist radiomics_results.csv and metadata.csv
+        explainability_mode (int)     — 0 = disabled, 1 = enabled
+        explain_method (str)          — "lime" or "anchor"
+    required: true
+    hidden: false
+    source: user
+    inputBinding:
+      prefix: --user-vars
+
+  - id: output_dir
+    type: string
+    doc: |
+      Output directory for results.json and pngs/. FEM/Jobman set this to the
+      run-time sandbox via --output; it defaults to the CWL output directory.
+    required: false
+    default: "."
+    hidden: true
+    source: user
+    inputBinding:
+      prefix: --output
+      valueFrom: $(runtime.outdir)
+
+outputs:
+  - id: results_json
+    type: File
+    doc: |
+      JSON classification result (results.json in the output directory).
+        pred_label: "I/II"   — early stage lung cancer (class 0)
+        pred_label: "III/IV" — advanced stage lung cancer (class 1)
+        prob: probability as a percentage string (e.g. "74.50%")
+    outputBinding:
+      glob: $(runtime.outdir)/results.json
+
+  - id: png_output_dir
+    type: Directory
+    doc: |
+      PNG visualisations (pngs/ in the output directory).
+        *.png      — CT DICOM slice images
+        *_xai.png  — LIME or ANCHOR explanation chart (if enabled)
+    outputBinding:
+      glob: $(runtime.outdir)/pngs
+
+expectedExitCode: 0
+
+metadata:
+  author: iladakig@auth.gr
+  version: "1.0"
+  orchestrator:
+    network: bridge
