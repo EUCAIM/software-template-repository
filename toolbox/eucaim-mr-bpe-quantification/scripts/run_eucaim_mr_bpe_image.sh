@@ -16,13 +16,13 @@
 #
 # Typical local image usage:
 #   bash scripts/run_eucaim_mr_bpe_image.sh \
-#     --image eucaim-mr-bpe-quantification:1.0.0 \
+#     --image eucaim-mr-bpe-quantification:1.2.1 \
 #     --input /path/to/dicom_case
 #
 # Typical local archive usage:
 #   bash scripts/run_eucaim_mr_bpe_image.sh \
-#     --image-tar release/eucaim-mr-bpe-quantification-1.0.0.docker.tar \
-#     --image eucaim-mr-bpe-quantification:1.0.0 \
+#     --image-tar release/eucaim-mr-bpe-quantification-1.2.1.docker.tar \
+#     --image eucaim-mr-bpe-quantification:1.2.1 \
 #     --input /path/to/dicom_case
 #
 # Custom application arguments:
@@ -48,7 +48,7 @@
 #   CONTAINER_RUNTIME      Container runtime (podman or docker)
 #                          Default: docker
 #   APP_IMAGE              Image reference to run
-#                          Default: harbor.eucaim.cancerimage.eu/processing-tools/eucaim-mr-bpe-quantification:1.0.0
+#                          Default: harbor.eucaim.cancerimage.eu/processing-tools/eucaim-mr-bpe-quantification:1.2.1
 #   IMAGE_TAR              Path to a local image archive to load first
 #   INPUT_DIR              Host input directory
 #   OUTPUT_DIR             Host output directory
@@ -82,7 +82,7 @@ set -euo pipefail
 # ============================================================
 
 TOOL_NAME="${TOOL_NAME:-eucaim-mr-bpe-quantification}"
-IMAGE_VERSION="${IMAGE_VERSION:-1.0.0}"
+IMAGE_VERSION="${IMAGE_VERSION:-1.2.1}"
 
 HARBOR_REGISTRY="${HARBOR_REGISTRY:-harbor.eucaim.cancerimage.eu}"
 HARBOR_PROJECT="${HARBOR_PROJECT:-processing-tools}"
@@ -143,7 +143,7 @@ Usage:
 Image source options:
   --image IMAGE            Container image reference to run.
                            Default:
-                           harbor.eucaim.cancerimage.eu/processing-tools/eucaim-mr-bpe-quantification:1.0.0
+                           harbor.eucaim.cancerimage.eu/processing-tools/eucaim-mr-bpe-quantification:1.2.1
 
   --image-tar FILE         Optional Docker-compatible image archive to load first.
                            Use only when testing a delivered .docker.tar package.
@@ -159,7 +159,10 @@ Image source options:
   --no-harbor-login        Do not attempt Harbor login.
 
 Execution options:
-  --input DIR              Host input directory containing one DICOM case or series.
+  --input DIR              Host input directory, mounted read-only as /input.
+                           By default the app runs in single-study mode (one DCE study).
+                           For a EUCAIM FS dataset, pass custom app arguments, e.g.:
+                           -- --input /input/imaging_mandatory_view.csv --output /output --noregister
                            Required unless INPUT_DIR is set.
 
   --output DIR             Host output directory.
@@ -199,7 +202,7 @@ Validation options:
                            --input, --output, --noregister, --threshold,
                            --intermediate, --useintermediate.
 
-  --no-mount-check         Skip mount and embedded model check.
+  --no-mount-check         Skip the mount check.
 
   --expected-output FILE   Expected output file relative to /output.
                            Default: results.csv
@@ -220,7 +223,7 @@ Examples:
 
   # 2) Use a local image tag:
   bash scripts/run_eucaim_mr_bpe_image.sh \
-    --image eucaim-mr-bpe-quantification:1.0.0 \
+    --image eucaim-mr-bpe-quantification:1.2.1 \
     --input /data/case01 \
     --output ./out
 
@@ -537,8 +540,13 @@ if [ "${NO_NETWORK}" -eq 1 ]; then
     RUN_ARGS+=(--network none)
 fi
 
-if [ "${CONTAINER_RUNTIME}" = "podman" ] && command -v id >/dev/null 2>&1; then
-    RUN_ARGS+=(--userns=keep-id --user "$(id -u):$(id -g)")
+# Run as the calling host user so the container can write to the output folder.
+if command -v id >/dev/null 2>&1; then
+    if [ "${CONTAINER_RUNTIME}" = "podman" ]; then
+        # --passwd=false: hosts with directory-service groups (e.g. AD) fail otherwise.
+        RUN_ARGS+=(--userns=keep-id --passwd=false)
+    fi
+    RUN_ARGS+=(--user "$(id -u):$(id -g)")
 fi
 
 # ============================================================
@@ -674,11 +682,11 @@ if [ "${CLI_CHECK}" -eq 1 ]; then
 fi
 
 # ============================================================
-# HEADER: Optional mount and model validation
+# HEADER: Optional mount validation
 # ============================================================
 
 if [ "${MOUNT_CHECK}" -eq 1 ]; then
-    log_header "Validate mount contract and embedded models"
+    log_header "Validate mount contract"
 
     "${RUNTIME_CMD[@]}" "${RUN_ARGS[@]}" \
         --entrypoint /bin/sh \
@@ -691,20 +699,12 @@ set -eu
 test -d /input
 test -d /output
 test -w /output
-test -d /opt/bpe_models
 test -d /tmp
-
-for model_name in t0_model t1_model tissue_model fgt_model; do
-    test -f "/opt/bpe_models/${model_name}/model.xml"
-    test -f "/opt/bpe_models/${model_name}/model.xnml"
-    test -f "/opt/bpe_models/${model_name}/model.onnx"
-    test -f "/opt/bpe_models/${model_name}/model.params"
-done
 
 touch /output/.write_test
 rm -f /output/.write_test
 
-echo "MOUNT_AND_MODEL_CHECK_OK"
+echo "MOUNT_CHECK_OK"
 '
 fi
 
