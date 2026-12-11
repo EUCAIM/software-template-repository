@@ -1,0 +1,46 @@
+FROM python:3.12-slim
+
+LABEL name="N4_Bias_Filter"
+LABEL version="1.9"
+
+# Copy the uv binary directly from the official Astral image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# All runtime setup is done through ENV (no entrypoint script): the FEM replaces the ENTRYPOINT,
+# and the runtime user is set by whoever starts the container (FEM, Jobman or by hand).
+# The virtual environment is activated through PATH; HOME and the Keras/matplotlib caches point
+# to /tmp, which any UID can write to.
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    TF_CPP_MIN_LOG_LEVEL=3 \
+    KMP_AFFINITY=noverbose \
+    GIT_PYTHON_REFRESH=quiet \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_MANAGED_PYTHON=1 \
+    VIRTUAL_ENV=/home/ds/n4biasfilter/.venv \
+    PATH="/home/ds/n4biasfilter/.venv/bin:$PATH" \
+    HOME=/tmp \
+    KERAS_HOME=/tmp/.keras \
+    MPLCONFIGDIR=/tmp/matplotlib
+
+RUN apt-get update && apt-get install --no-install-recommends -y \
+     ffmpeg libsm6 libxext6 git git-lfs \
+     build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# The tool's code (and its bounding-box weights, through Git LFS) comes from the `eucaim-fem`
+# branch. It must stay at /home/ds/n4biasfilter: the code loads the weights from that absolute path.
+RUN git clone --branch eucaim-fem --depth 1 --single-branch https://cbml-gitlab.ics.forth.gr/adovrou/n4biasfilter.git /home/ds/n4biasfilter && \
+    cd /home/ds/n4biasfilter && \
+    git lfs pull
+
+WORKDIR /home/ds/n4biasfilter
+
+# The upstream branch has no uv.lock, so the dependencies are resolved from its pyproject.toml
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --no-install-project --no-dev
+
+# Base command as exec-form ENTRYPOINT, no CMD. The CWL baseCommand is exactly the same:
+# baseCommand: [python, /home/ds/n4biasfilter/src/main.py]
+ENTRYPOINT ["python", "/home/ds/n4biasfilter/src/main.py"]

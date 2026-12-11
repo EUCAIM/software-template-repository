@@ -1,0 +1,50 @@
+# Use a slim base image to significantly reduce image size
+FROM python:3.9-slim
+
+LABEL name="deep-learning-noise-reduction"
+LABEL version="1.1"
+
+# Copy the uv binary directly from the official Astral image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# All runtime setup is done through ENV (no entrypoint script): the FEM replaces the ENTRYPOINT,
+# and the runtime user is set by whoever starts the container (FEM, Jobman or by hand).
+# The virtual environment is activated through PATH; HOME and the Keras/matplotlib caches point
+# to /tmp, which any UID can write to.
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    TF_CPP_MIN_LOG_LEVEL=3 \
+    KMP_AFFINITY=noverbose \
+    GIT_PYTHON_REFRESH=quiet \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    VIRTUAL_ENV=/denoiser/.venv \
+    PATH="/denoiser/.venv/bin:$PATH" \
+    HOME=/tmp \
+    KERAS_HOME=/tmp/.keras \
+    MPLCONFIGDIR=/tmp/matplotlib
+
+# Install system dependencies with cache mounting and cleanup
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ffmpeg \
+    libsm6 \
+    libxext6 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /denoiser
+
+# Install Python dependencies first to maximize Docker layer caching
+COPY app/pyproject.toml app/uv.lock* ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project --no-dev
+
+# Copy application files and model weights (read-only for the runtime user; results go to -o)
+COPY app/denoiser.h5 app/denoiser.py app/hypes_handler.py app/model_factory.py ./
+RUN chmod 755 /denoiser/denoiser.py
+
+# Base command as exec-form ENTRYPOINT, no CMD. The CWL baseCommand is exactly the same:
+# baseCommand: [python, /denoiser/denoiser.py]
+ENTRYPOINT ["python", "/denoiser/denoiser.py"]

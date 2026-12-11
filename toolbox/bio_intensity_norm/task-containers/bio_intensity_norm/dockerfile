@@ -1,0 +1,43 @@
+FROM debian:trixie-slim
+
+LABEL name="biointensitynorm"
+LABEL version="1.8"
+
+# Copy the uv binary directly from the official Astral image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# All runtime setup is done through ENV (no entrypoint script): the FEM replaces the ENTRYPOINT,
+# and the runtime user is set by whoever starts the container (FEM, Jobman or by hand).
+# - uv installs the Python interpreter in /opt/uv/python and the virtual environment in
+#   /app/.venv, which is activated through PATH.
+# - HOME and the Keras/matplotlib caches point to /tmp, which any UID can write to.
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    TF_CPP_MIN_LOG_LEVEL=3 \
+    KMP_AFFINITY=noverbose \
+    GIT_PYTHON_REFRESH=quiet \
+    UV_PYTHON_INSTALL_DIR=/opt/uv/python \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    VIRTUAL_ENV=/app/.venv \
+    PATH="/app/.venv/bin:$PATH" \
+    HOME=/tmp \
+    KERAS_HOME=/tmp/.keras \
+    MPLCONFIGDIR=/tmp/matplotlib
+
+RUN apt-get update && apt-get install --no-install-recommends -y \
+    ffmpeg libsm6 libxext6 \
+    git \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# The tool's code comes from the `eucaim-fem` branch
+RUN git clone --branch eucaim-fem --depth 1 --single-branch https://cbml-gitlab.ics.forth.gr/adovrou/biointensitynorm.git /app && \
+    cd /app && \
+    uv sync --frozen --no-install-project --no-dev
+
+WORKDIR /app
+
+# Base command as exec-form ENTRYPOINT, no CMD. The CWL baseCommand is exactly the same:
+# baseCommand: [python, /app/src/main.py]
+ENTRYPOINT ["python", "/app/src/main.py"]
