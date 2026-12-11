@@ -209,7 +209,7 @@ including
 * a workflow CWL describing the complete tool execution
 * `bundle.cwl` defining the overall workflow
 
-More information can be fined (here)[https://docs.google.com/document/d/19cZr_iYzuy8YEssWTFLVitIHBXTGpK5c9rQizbE9R6w/edit?usp=sharing]. Additional metadata formats may be added in the future.
+More information can be fined [here](https://docs.google.com/document/d/19cZr_iYzuy8YEssWTFLVitIHBXTGpK5c9rQizbE9R6w/edit?usp=sharing). Additional metadata formats may be added in the future.
 
 # Support
 
