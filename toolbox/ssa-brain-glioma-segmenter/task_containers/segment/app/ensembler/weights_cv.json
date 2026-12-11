@@ -1,0 +1,24 @@
+{
+    "BraTS-PED":{
+        "nnUNetv2": 0.330839468,
+        "MedNeXt": 0.338249355,
+        "SwinUNETR": 0.330911177
+    },
+    "BraTS-SSA": {
+        "nnUNetv2": 0.47224,
+        "MedNeXt": 0.52776
+    },
+    "BraTS-MEN":{
+        "nnUNetv2": 0.334936256,
+        "MedNeXt": 0.329791993,
+        "SwinUNETR": 0.335271751
+    },
+    "BraTS-MET":{
+        "nnUNetv2": 0.486555698,
+        "MedNeXt": 0.513444302
+    },
+    "BraTS-GLI": {
+        "nnUNetv2": 0.499593,
+        "MedNeXt": 0.500407
+    }
+}
